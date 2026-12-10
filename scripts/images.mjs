@@ -1,4 +1,8 @@
-import {mkdir,readFile,writeFile} from "node:fs/promises";import {inflateRawSync} from "node:zlib";import sharp from "sharp";
-const zip=await readFile("assets/essence-perfume-webp.zip");await mkdir("public/perfumes",{recursive:true});
-const names=new Set(["bleu","amber","oud","rose","vetiver","musk"]);let offset=0;
-while(offset+30<=zip.length&&zip.readUInt32LE(offset)===0x04034b50){const method=zip.readUInt16LE(offset+8),size=zip.readUInt32LE(offset+18),nl=zip.readUInt16LE(offset+26),el=zip.readUInt16LE(offset+28);const name=zip.subarray(offset+30,offset+30+nl).toString();const start=offset+30+nl+el;const id=name.split("/").pop()?.replace(/\.webp$/,"");if(id&&names.has(id)){const data=zip.subarray(start,start+size);const bytes=method===8?inflateRawSync(data):data;const meta=await sharp(bytes).metadata();if(meta.format!=="webp")throw Error("Invalid WebP "+id);await writeFile("public/perfumes/"+id+".webp",bytes);names.delete(id);}offset=start+size;}if(names.size)throw Error("Missing photo assets: "+[...names]);
+import {mkdir} from "node:fs/promises";
+import sharp from "sharp";
+await mkdir("public/velora",{recursive:true});
+await sharp("assets/velora-campaign.png").resize({width:1648,withoutEnlargement:true}).webp({quality:87}).toFile("public/velora/campaign.webp");
+const input="assets/velora-products.png";const m=await sharp(input).metadata();
+const ids=["nocturne","aurel","iris","cedar","neroli","santal"];
+if(!m.width||!m.height)throw Error("Invalid product photography");
+await Promise.all(ids.map(async(id,i)=>{const left=Math.round(i%3*m.width/3),right=Math.round((i%3+1)*m.width/3),top=Math.round(Math.floor(i/3)*m.height/2),bottom=Math.round((Math.floor(i/3)+1)*m.height/2);await sharp(input).extract({left,top,width:right-left,height:bottom-top}).webp({quality:90}).toFile("public/velora/"+id+".webp");}));

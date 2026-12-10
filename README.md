@@ -1,0 +1,1 @@
+# VELORA — Maison de Parfum\n\nIndependent Persian RTL luxury fragrance storefront. Next.js, official React Bits TS/CSS components, GSAP, Motion and local Vazirmatn. Original AI-generated product photography, converted to WebP during build. Demo catalog, local favorites and cart; no real checkout.\n\nReact Bits source and license: components/react-bits/LICENSE.md.\n
