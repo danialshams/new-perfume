@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,useLayoutEffect} from "react";
+import gsap from "gsap";
 import type {PointerEvent as PE} from "react";
 const products=[
 {id:"bleu",name:"BLEU",fa:"بلو",family:"چوبی و دریایی",price:2890000,color:"#789bbf",notes:"ترنج، چوب سدر، عنبر"},
@@ -14,6 +15,8 @@ const money=(n:number)=>n.toLocaleString("fa-IR")+" تومان";
 const wrap=(n:number,w:number)=>w?((n%w)+w)%w:0;
 const image=(p:Product)=>"/perfumes/"+p.id+".webp";
 export default function Page(){
+const root=useRef<HTMLElement>(null);
+useLayoutEffect(()=>{const ctx=gsap.context(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;const tl=gsap.timeline({defaults:{ease:"power3.out"}});tl.from(".logo,.header-link",{opacity:0,y:-16,duration:.65,stagger:.09}).from(".intro .eyebrow",{opacity:0,y:14,duration:.5},"-=.2").from(".intro .reveal-word",{yPercent:120,opacity:0,duration:.85,stagger:.12},"-=.15").from(".intro p,.edition",{opacity:0,y:20,duration:.65,stagger:.14},"-=.35").from(".scene-top,.belt",{opacity:0,duration:.55},"-=.25").from(".sequence:first-child .station",{opacity:0,y:65,scale:.94,duration:.9,stagger:.11},"-=.35").from(".rail-controls,.drop,footer",{opacity:0,y:18,duration:.6,stagger:.12},"-=.45");},root);return()=>ctx.revert()},[]);
 const [cart,setCart]=useState<Record<string,number>>({});
 const [detail,setDetail]=useState<Product|null>(null);
 const [bagOpen,setBagOpen]=useState(false);
@@ -30,7 +33,7 @@ const flags=useRef({paused:false,hover:false,detail:false,bag:false,reduced:fals
 flags.current={paused,hover,detail:!!detail,bag:bagOpen,reduced};
 useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem("essence-cart")||"{}"); const clean:Record<string,number>={}; for(const p of products){if(Number.isInteger(saved[p.id])&&saved[p.id]>0)clean[p.id]=Math.min(saved[p.id],99);}setCart(clean);}catch{}setReady(true);const mq=matchMedia("(prefers-reduced-motion: reduce)"); const update=()=>setReduced(mq.matches);update();mq.addEventListener("change",update);return()=>{mq.removeEventListener("change",update);if(toastTimer.current)clearTimeout(toastTimer.current)}},[]);
 useEffect(()=>{if(ready)try{localStorage.setItem("essence-cart",JSON.stringify(cart))}catch{}},[cart,ready]);
-useEffect(()=>{let frame=0,last=0; const tick=(t:number)=>{const dt=last?Math.min((t-last)/1000,.05):0;last=t;const w=first.current?.offsetWidth||0;const f=flags.current;if(!gesture.current&&!f.detail&&!f.bag){if(Math.abs(speed.current)>2){position.current+=speed.current*dt;speed.current*=Math.exp(-5*dt);}else if(!f.paused&&!f.hover&&!f.reduced){position.current+=28*dt;}}position.current=wrap(position.current,w);if(track.current)track.current.style.transform="translate3d("+(-position.current)+"px,0,0)";frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)},[]);
+useEffect(()=>{let frame=0,last=0; const tick=(t:number)=>{const dt=last?Math.min((t-last)/1000,.05):0;last=t;const w=first.current?.offsetWidth||0;const f=flags.current;if(!gesture.current&&!f.detail&&!f.bag){if(Math.abs(speed.current)>2){position.current+=speed.current*dt;speed.current*=Math.exp(-5*dt);}else if(!f.paused&&!f.hover&&!f.reduced){position.current+=22*dt;}}position.current=wrap(position.current,w);if(track.current)track.current.style.transform="translate3d("+(-position.current)+"px,0,0)";frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)},[]);
 useEffect(()=>{const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape"){setDetail(null);setBagOpen(false);setGhost(null);setOver(false);gesture.current=null;}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[]);
 const count=Object.values(cart).reduce((a,b)=>a+b,0),total=products.reduce((a,p)=>a+p.price*(cart[p.id]||0),0);
 function add(p:Product){setCart(c=>({...c,[p.id]:Math.min(99,(c[p.id]||0)+1)}));setToast(p.fa+" به سبد اضافه شد");if(toastTimer.current)clearTimeout(toastTimer.current);toastTimer.current=setTimeout(()=>setToast(""),2300);}
@@ -41,17 +44,17 @@ function move(e:PE<HTMLElement>){const g=gesture.current;if(!g||g.id!==e.pointer
 if(!g.active)return;if(g.mode==="bottle"&&g.product){setGhost({p:g.product,x:e.clientX,y:e.clientY});setOver(inBag(e.clientX,e.clientY))}else{const now=performance.now(),d=e.clientX-g.lastX;position.current-=d;g.velocity=Math.max(-1200,Math.min(1200,-d/Math.max(8,now-g.lastT)*1000));g.lastX=e.clientX;g.lastT=now;}}
 function finish(e:PE<HTMLElement>,cancel=false){const g=gesture.current;if(!g||g.id!==e.pointerId)return;gesture.current=null;if(g.source.hasPointerCapture(e.pointerId))g.source.releasePointerCapture(e.pointerId);if(!cancel){if(g.active&&g.mode==="bottle"&&g.product&&inBag(e.clientX,e.clientY))add(g.product);else if(g.active&&g.mode==="rail")speed.current=performance.now()-g.lastT<100?g.velocity:0;else if(!g.active&&g.product)setDetail(g.product)}setGhost(null);setOver(false)}
 function nudge(d:number){speed.current=0;position.current+=d*260;}
-return <main>
+return <main ref={root}>
 <header><button className="header-link" onClick={()=>setPaused(v=>!v)} aria-label={paused?"ادامه حرکت":"توقف حرکت"}>{paused?"▶":"Ⅱ"} <span>{paused?"ادامه حرکت":"توقف ریل"}</span></button><a className="logo" href="/">ESSENCE<span>PARFUMS · 01</span></a><button className="header-link" onClick={()=>setBagOpen(true)}>سبد خرید <b className="count">{count.toLocaleString("fa-IR")}</b></button></header>
-<section className="intro"><span className="eyebrow"><i/> THE ART OF FRAGRANCE</span><h1>رایحه‌ای که <em>تو</em> را تعریف می‌کند.</h1><p>در گالری بی‌انتها حرکت کن، رایحه‌ات را بردار و به سبد خرید بینداز.</p><div className="edition">COLLECTION 01 <span/> SIX SIGNATURE SCENTS</div></section>
+<section className="intro"><span className="eyebrow"><i/> THE ART OF FRAGRANCE</span><h1><span className="reveal-line"><span className="reveal-word">رایحه‌ای که </span></span> <span className="reveal-line"><span className="reveal-word"><em>تو</em> را تعریف می‌کند.</span></span></h1><p>رایحه‌ات را کشف کن. بردار. به سبد بسپار.</p><div className="edition">COLLECTION Nº 01 <span/> EAU DE PARFUM</div></section>
 <section className="showroom" aria-label="ریل عطرها">
 <div className="scene-top"><span>01 — PRIVATE COLLECTION</span><span className="live"><i/> {paused?"PAUSED":"LIVE SHOWROOM"}</span></div>
 <div className="viewport" ref={viewport} onPointerEnter={()=>setHover(true)} onPointerLeave={()=>setHover(false)} onPointerDown={e=>begin(e)} onPointerMove={move} onPointerUp={finish as (e:PE<HTMLDivElement>)=>void} onPointerCancel={e=>finish(e,true)}>
 <div className="track" ref={track} dir="ltr">{[0,1,2].map(copy=><div className="sequence" key={copy} ref={copy===0?first:undefined}>{products.map((p,i)=><article className="station" key={p.id} style={{"--glow":p.color} as React.CSSProperties}><span className="serial">0{i+1} / 06</span><div className="plinth"/><button className="bottle" aria-label={p.fa+"؛ مشاهده جزئیات یا کشیدن"} tabIndex={copy===0?0:-1} onPointerDown={e=>begin(e,p)} onPointerMove={e=>{e.stopPropagation();move(e)}} onPointerUp={e=>{e.stopPropagation();finish(e)}} onPointerCancel={e=>{e.stopPropagation();finish(e,true)}} onClick={e=>{if(e.detail===0)setDetail(p)}}><img src={image(p)} alt={p.name} draggable={false}/></button><div className="plate"><div className="plate-info"><strong>{p.name}</strong><small>{p.family}</small></div><button className="plus" tabIndex={copy===0?0:-1} aria-label={"افزودن "+p.fa} onPointerDown={e=>e.stopPropagation()} onClick={()=>add(p)}>+</button></div><span className="price">{money(p.price)}</span></article>)}</div>)}</div>
 </div><div className="belt"><div/></div>
-<div className="rail-controls"><button onClick={()=>nudge(1)} aria-label="حرکت به راست">→</button><span>فضای بین عطرها را بگیر و بکش <b>·</b> <span>برای خرید شیشه را بردار</span></span><button onClick={()=>nudge(-1)} aria-label="حرکت به چپ">←</button></div>
+<div className="rail-controls"><button onClick={()=>nudge(1)} aria-label="حرکت به راست">→</button><span>ریل را به چپ و راست بکش <b>·</b> <span>برای خرید شیشه را بردار</span></span><button onClick={()=>nudge(-1)} aria-label="حرکت به چپ">←</button></div>
 </section>
-<footer><span>طراحی شده برای کشف رایحه، نه فقط خرید.</span><span>ESSENCE © 2026 · DEMO</span></footer>
+<footer><span>هنر انتخاب رایحه.</span><span>ESSENCE © 2026 · DEMO</span></footer>
 <button ref={drop} className={"drop "+(ghost?"dragging ":"")+(over?"over":"")} onClick={()=>setBagOpen(true)} aria-label="باز کردن سبد خرید؛ عطر را اینجا رها کنید"><svg width="30" height="32" viewBox="0 0 32 34" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M5 11h22l2 20H3l2-20ZM10 12V8a6 6 0 0 1 12 0v4"/></svg><span><strong>{over?"رها کن!":"سبد رایحه‌ها"}</strong><small>{count?count.toLocaleString("fa-IR")+" عطر · "+money(total):"عطر را اینجا رها کن"}</small></span><b>{count.toLocaleString("fa-IR")}</b></button>
 {ghost&&<div className="ghost" style={{left:ghost.x,top:ghost.y}}><img src={image(ghost.p)} alt=""/></div>}
 <div className={"toast "+(toast?"visible":"")} role="status">{toast}</div>
